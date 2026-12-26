@@ -880,11 +880,28 @@ function vRecord(a){
    <div class="row"><label>이름 <input class="txt" id="nm" style="width:160px" value="${esc(S.set.name)}"></label>
    <label class="row"><input type="checkbox" id="lock" ${S.set.lockBefore?'checked':''}> 문제를 풀기 전에는 단어 뜻·해석 잠그기</label></div>
    <hr class="sep"><p class="muted small">기록은 이 기기의 이 브라우저에만 저장돼요. 다른 기기로 옮기거나 새 회차 파일로 바꿀 때는 <b>백업 파일 저장</b> 후 새 파일에서 <b>백업 불러오기</b>를 해 주세요.</p>
-   <div class="row"><button class="btn" data-exp>💾 백업 파일 저장</button><label class="btn">📂 백업 불러오기<input type="file" id="imp" accept=".json,application/json" style="display:none"></label></div></div>`;
+   <div class="row"><button class="btn" data-exp>💾 백업 파일 저장</button><label class="btn">📂 백업 불러오기<input type="file" id="imp" accept=".json,application/json" style="display:none"></label></div></div>
+  <div class="card"><h3 style="margin-top:0">초기화</h3>
+   <p class="muted small">지운 기록은 되돌릴 수 없어요. 혹시 모르니 먼저 <b>백업 파일 저장</b>을 해 두세요. 버튼을 한 번 누르면 확인 버튼으로 바뀌고, 한 번 더 눌러야 지워져요.</p>
+   <div class="row"><select id="rsEx" class="txt" style="width:auto">${DATA.exams.map(x=>`<option value="${x.id}">${esc(x.short)}</option>`).join('')}</select>
+    <button class="btn" data-rs="exam">이 회차 다시 풀기 (답·표시만 지우기)</button></div>
+   <p class="muted small" style="margin:6px 0 12px">고른 회차의 채점 결과와 노란 표시만 지워요. 암기장 단어와 테스트 기록은 그대로 남아요.</p>
+   <button class="btn" data-rs="all" style="border-color:#c0392b;color:#c0392b">전체 초기화 (모든 기록 지우기)</button>
+   <p class="muted small" style="margin:6px 0 0">푼 문제, 암기장, 테스트 기록, 달력 기록, 이름을 모두 지우고 처음 상태로 돌아가요.</p></div>`;
   a.onclick=async e=>{
     if(e.target.closest('[data-copy]')){ const tx=document.getElementById('sum'); try{ await navigator.clipboard.writeText(tx.value); }catch(_){ tx.select(); document.execCommand('copy'); } toast('복사했어요! 카톡에 붙여넣기 하세요'); }
     if(e.target.closest('[data-share]')){ try{ await navigator.share({text:document.getElementById('sum').value}); }catch(_){} }
     if(e.target.closest('[data-exp]')){ doBackup(); render(); }
+    const rb=e.target.closest('[data-rs]');
+    if(rb){
+      if(!rb.dataset.armed){ rb.dataset.armed='1'; rb.dataset.txt=rb.textContent; rb.textContent='정말 지울까요? 한 번 더 누르면 지워져요'; rb.classList.add('pri'); setTimeout(()=>{ if(rb.isConnected){ delete rb.dataset.armed; rb.textContent=rb.dataset.txt; rb.classList.remove('pri'); } },5000); return; }
+      if(rb.dataset.rs==='all'){ S=fill({}); save(); toast('모든 기록을 지웠어요'); return go('home'); }
+      const ex=document.getElementById('rsEx').value, pre=ex+'#';
+      Object.keys(S.solved).forEach(k=>{ if(k.startsWith(pre)) delete S.solved[k]; });
+      Object.keys(S.marks).forEach(k=>{ if(k.startsWith(pre)) delete S.marks[k]; });
+      Object.values(S.log).forEach(lg=>{ if(lg.solved) lg.solved=lg.solved.filter(k=>!k.startsWith(pre)); });
+      save(); toast(getExam(ex).short+' 답을 지웠어요. 처음부터 다시 풀 수 있어요'); render();
+    }
   };
   document.getElementById('nm').onchange=e=>{ S.set.name=e.target.value.trim(); save(); };
   document.getElementById('lock').onchange=e=>{ S.set.lockBefore=e.target.checked; save(); };
