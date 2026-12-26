@@ -180,6 +180,7 @@ function fill(s){
   return s;
 }
 let STORE_OK=true; try{ localStorage.setItem('__t','1'); localStorage.removeItem('__t'); }catch(e){ STORE_OK=false; }
+try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist(); }catch(e){}
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ toast('저장 공간 오류: 기록이 저장되지 않았어요'); } }
 
 /* ---------- date utils ---------- */
@@ -344,6 +345,7 @@ function vHome(a){
   } else if(t>END) planHtml=`<p>한 달 일정이 끝났어요. 수고했어요! 복습 테스트는 계속할 수 있어요.</p>`;
   a.innerHTML = `
   <h2>${S.set.name?esc(S.set.name)+', ':''}오늘도 단어 하나씩 💪</h2>
+  ${(Object.keys(S.saved).length && (!S.set.lastBackup || diffDays(S.set.lastBackup,t)>=7))?`<div class="card" style="border-color:var(--b400);background:var(--b50)">💾 <b>일주일에 한 번 백업해 주세요.</b> 인터넷 기록(사이트 데이터)을 지우면 공부 기록도 지워져요. ${S.set.lastBackup?'마지막 백업: '+fmt(S.set.lastBackup):'아직 백업한 적 없어요.'} <button class="btn sm pri" data-act="backup">지금 백업 파일 저장</button></div>`:''}
   <div class="card">${planHtml}</div>
   <div class="stats">
     <div class="stat"><b>${due.length}</b><span>오늘 복습할 단어</span></div>
@@ -366,6 +368,7 @@ function vHome(a){
     if(b.dataset.act==='openchunk'){ const p=plan.chunk.ps.find(p=>!isSolved(p))||plan.chunk.ps[0]; go('passage',{ex:plan.chunk.ex.id,q:p.q}); }
     if(b.dataset.act==='starttest') startTest(due.map(r=>r.id),'오늘의 복습');
     if(b.dataset.act==='wrongtest') startWrongTest();
+    if(b.dataset.act==='backup'){ doBackup(); render(); }
   };
 }
 function streak(){
@@ -847,13 +850,14 @@ function vRecord(a){
   a.onclick=async e=>{
     if(e.target.closest('[data-copy]')){ const tx=document.getElementById('sum'); try{ await navigator.clipboard.writeText(tx.value); }catch(_){ tx.select(); document.execCommand('copy'); } toast('복사했어요! 카톡에 붙여넣기 하세요'); }
     if(e.target.closest('[data-share]')){ try{ await navigator.share({text:document.getElementById('sum').value}); }catch(_){} }
-    if(e.target.closest('[data-exp]')){ const blob=new Blob([JSON.stringify(S)],{type:'application/json'}); const u=URL.createObjectURL(blob); const l=document.createElement('a'); l.href=u; l.download='단어장_백업_'+today()+'.json'; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),1000); }
+    if(e.target.closest('[data-exp]')){ doBackup(); render(); }
   };
   document.getElementById('nm').onchange=e=>{ S.set.name=e.target.value.trim(); save(); };
   document.getElementById('lock').onchange=e=>{ S.set.lockBefore=e.target.checked; save(); };
   document.getElementById('imp').onchange=e=>{ const f=e.target.files[0]; if(!f) return; const rd=new FileReader(); rd.onload=()=>{ try{ const s=JSON.parse(rd.result); if(!s.saved) throw 0; S=fill(s); save(); toast('불러왔어요'); render(); }catch(_){ toast('백업 파일이 아니에요'); } }; rd.readAsText(f); };
 }
 
+function doBackup(){ const blob=new Blob([JSON.stringify(S)],{type:'application/json'}); const u=URL.createObjectURL(blob); const l=document.createElement('a'); l.href=u; l.download='단어장_백업_'+today()+'.json'; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),1000); S.set.lastBackup=today(); save(); }
 function toast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('on'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('on'),1800); }
 render();
 </script>
