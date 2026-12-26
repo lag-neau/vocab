@@ -650,9 +650,30 @@ function chartSvg(c){
 }
 
 /* ---------- popup ---------- */
+let VOICE=null;
+function pickVoice(){
+  try{
+    const vs=speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang)); if(!vs.length) return;
+    const score=v=>{ const n=v.name; let s=0;
+      if(/^en[-_]US/i.test(v.lang)) s+=20; else if(/^en[-_]GB/i.test(v.lang)) s+=10;
+      if(/Google US English/i.test(n)) s+=100;
+      if(/Premium|Enhanced|Natural|Neural/i.test(n)) s+=80;
+      if(/Samantha|Ava|Allison|Susan|Zoe|Evan|Nathan|Tom/i.test(n)) s+=40;
+      if(/Google/i.test(n)) s+=30;
+      if(/Samsung/i.test(n)) s+=25;
+      if(/Fred|Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Junior|Ralph|Kathy|Grandma|Grandpa|Eddy|Flo|Reed|Rocko|Sandy|Shelley/i.test(n)) s-=200;
+      if(v.localService) s+=5; return s; };
+    VOICE=vs.sort((a,b)=>score(b)-score(a))[0];
+  }catch(e){}
+}
+try{ pickVoice(); speechSynthesis.onvoiceschanged=pickVoice; }catch(e){}
 function speak(t){
-  try{ const u=new SpeechSynthesisUtterance(t.replace(/\(.*?\)|~|\//g,' ')); u.lang='en-US'; u.rate=0.9; speechSynthesis.cancel(); speechSynthesis.speak(u); }
-  catch(e){ toast('이 기기에서는 발음 듣기를 지원하지 않아요'); }
+  try{
+    if(!VOICE) pickVoice();
+    const u=new SpeechSynthesisUtterance(t.replace(/\(.*?\)|~|\//g,' ').replace(/\s+/g,' ').trim());
+    u.lang=VOICE?VOICE.lang:'en-US'; if(VOICE) u.voice=VOICE; u.rate=0.9; u.volume=1;
+    speechSynthesis.cancel(); setTimeout(()=>speechSynthesis.speak(u),60);
+  }catch(e){ toast('이 기기에서는 발음 듣기를 지원하지 않아요'); }
 }
 function hl(sent, m){
   const i=findWord(sent,m); if(i<0) return esc(sent);
