@@ -663,7 +663,8 @@ function pickVoice(){
       if(/Samsung/i.test(n)) s+=25;
       if(/Fred|Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Junior|Ralph|Kathy|Grandma|Grandpa|Eddy|Flo|Reed|Rocko|Sandy|Shelley/i.test(n)) s-=200;
       if(v.localService) s+=5; return s; };
-    VOICE=vs.sort((a,b)=>score(b)-score(a))[0];
+    const pref=(typeof S!=='undefined'&&S.set&&S.set.voice)?vs.find(v=>v.name===S.set.voice):null;
+    VOICE=pref||vs.sort((a,b)=>score(b)-score(a))[0];
   }catch(e){}
 }
 try{ pickVoice(); speechSynthesis.onvoiceschanged=pickVoice; }catch(e){}
@@ -970,6 +971,7 @@ function vRecord(a){
   <div class="card"><h3 style="margin-top:0">설정·백업</h3>
    <div class="row"><label>이름 <input class="txt" id="nm" style="width:160px" value="${esc(S.set.name)}"></label>
    <label class="row"><input type="checkbox" id="lock" ${S.set.lockBefore?'checked':''}> 문제를 풀기 전에는 단어 뜻·해석 잠그기</label></div>
+   <div class="row" style="margin-top:8px"><label>발음 목소리 <select class="txt" id="vc" style="max-width:260px"></select></label><button class="btn sm" id="vtest">🔊 들어 보기</button><span class="muted small">소리가 이상하면 다른 목소리로 바꿔 보세요.</span></div>
    <hr class="sep"><p class="muted small">기록은 이 기기의 이 브라우저에만 저장돼요. 다른 기기로 옮기거나 새 회차 파일로 바꿀 때는 <b>백업 파일 저장</b> 후 새 파일에서 <b>백업 불러오기</b>를 해 주세요.</p>
    <div class="row"><button class="btn" data-exp>💾 백업 파일 저장</button><label class="btn">📂 백업 불러오기<input type="file" id="imp" accept=".json,application/json" style="display:none"></label></div></div>
   <div class="card"><h3 style="margin-top:0">초기화</h3>
@@ -997,6 +999,12 @@ function vRecord(a){
   };
   document.getElementById('nm').onchange=e=>{ S.set.name=e.target.value.trim(); save(); };
   document.getElementById('lock').onchange=e=>{ S.set.lockBefore=e.target.checked; save(); };
+  const fillVc=()=>{ const sel=document.getElementById('vc'); if(!sel) return; let vs=[]; try{ vs=speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang)); }catch(e){}
+    if(!VOICE) pickVoice();
+    sel.innerHTML=vs.length?vs.map(v=>`<option value="${esc(v.name)}" ${VOICE&&v.name===VOICE.name?'selected':''}>${esc(v.name)} (${esc(v.lang)})</option>`).join(''):'<option>이 기기에 영어 목소리가 없어요</option>'; };
+  fillVc(); try{ speechSynthesis.addEventListener('voiceschanged',fillVc); }catch(e){}
+  document.getElementById('vc').onchange=e=>{ S.set.voice=e.target.value; save(); pickVoice(); speak('Hello. This is how words will sound.'); };
+  document.getElementById('vtest').onclick=()=>speak('appreciate, in advance, regardless of');
   document.getElementById('imp').onchange=e=>{ const f=e.target.files[0]; if(!f) return; const rd=new FileReader(); rd.onload=()=>{ try{ const s=JSON.parse(rd.result); if(!s.saved) throw 0; S=fill(s); save(); toast('불러왔어요'); render(); }catch(_){ toast('백업 파일이 아니에요'); } }; rd.readAsText(f); };
 }
 
