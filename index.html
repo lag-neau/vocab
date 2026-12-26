@@ -125,6 +125,8 @@ input.txt{border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-
 .tq .sentq{font-family:var(--serif);font-size:19px;line-height:1.8;text-align:left;background:var(--b50);border-radius:12px;padding:12px 16px}
 .topts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 @media(max-width:560px){.topts{grid-template-columns:1fr}}
+.topts.one{grid-template-columns:1fr}
+.topts.one .topt{font-size:15.5px}
 .topt{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:14px;font-size:17px;text-align:left;line-height:1.45}
 .topt.right{border-color:var(--ok);background:var(--b100)}
 .topt.wrong{border-color:var(--bad);background:#fdf0f2}
@@ -810,9 +812,34 @@ function pickType(id){
   pool.push('en2ko');
   if(lv>=1) pool.push('ko2en');
   if(hasSent && lv>=1) pool.push('blank');
-  if(single && lv>=2) pool.push('spell','spell');
+  if(e.sent && e.sentko && lv>=1) pool.push('sent');
+  if(idiomParts(e) && lv>=1) pool.push('idiom','idiom');
   if(e.pos==='직접') return 'en2ko';
   return pool[Math.floor(Math.random()*pool.length)];
+}
+const PREPS=['with','to','in','on','at','for','of','up','out','off','down','into','from','about','by','apart','back','away','over','through','after','around','upon','as'];
+function idiomParts(e){
+  if(e.pos!=='숙') return null;
+  const ws=e.head.split(' / ')[0].trim().split(/\s+/); if(ws.length<2) return null;
+  let k=-1; ws.forEach((w,i)=>{ if(PREPS.includes(w.toLowerCase())) k=i; });
+  if(k<0){ k=ws.length-1; if(!/^[a-z][a-z'\-]*$/i.test(ws[k])||/^(A|B|one's|oneself|~)$/.test(ws[k])) return null; }
+  return {ws,k};
+}
+function idiomOpts(id){
+  const e=entry(id); const {ws,k}=idiomParts(e); const ans=ws[k]; const out=new Set([ans]);
+  let pool = PREPS.includes(ans.toLowerCase()) ? PREPS.slice() : Object.values(VOC).map(x=>{ const ip=x.pos==='숙'&&idiomParts(x); return ip?ip.ws[ip.k]:null; }).filter(Boolean);
+  pool=shuffle(pool.filter(w=>w.toLowerCase()!==ans.toLowerCase()));
+  // avoid other answers that also make a real idiom with the same words
+  const real=new Set(Object.values(VOC).filter(x=>x.pos==='숙'&&x.id!==id).map(x=>x.head.split(' / ')[0].trim().toLowerCase()));
+  for(const w of pool){ if(out.size>=4) break; const cand=ws.map((x,i)=>i===k?w:x).join(' ').toLowerCase(); if(!real.has(cand)) out.add(w); }
+  return {ans, opts:shuffle([...out])};
+}
+function sentDistract(e){
+  // 같은 지문의 다른 문장 해석을 오답으로 (본문을 읽어야 고를 수 있게)
+  let pool=[]; try{ const p=getP(e.exam,e.q); p.body.forEach(b=>b.s.forEach(s=>{ const k=s[1]; if(k && !k.startsWith('↑') && k!==e.sentko && k.length>12) pool.push(k); })); }catch(_){}
+  pool=shuffle([...new Set(pool)]).slice(0,3);
+  if(pool.length<3) pool=pool.concat(distract(e.id,'sentko',3-pool.length));
+  return pool;
 }
 function distract(id, field, n){
   const e=entry(id); const out=new Set();
@@ -829,34 +856,34 @@ function vTestRun(a){
     if(it.type==='en2ko'){ it.ans=e.mean; it.opts=shuffle([e.mean, ...distract(it.id,'mean',3)]); }
     if(it.type==='ko2en'){ it.ans=e.head; it.opts=shuffle([e.head, ...distract(it.id,'head',3)]); }
     if(it.type==='blank'){ it.ans=e.hit; it.opts=shuffle([e.hit, ...distract(it.id,'hit',3)]); }
-    if(it.type==='spell'){ it.ans=e.head; }
+    if(it.type==='sent'){ it.ans=e.sentko; it.opts=shuffle([e.sentko, ...sentDistract(e)]); }
+    if(it.type==='idiom'){ const r=idiomOpts(it.id); it.ans=r.ans; it.opts=r.opts; }
+    if(it.opts && it.opts.length<2){ it.type='en2ko'; it.ans=e.mean; it.opts=shuffle([e.mean, ...distract(it.id,'mean',3)]); }
   }
   const pct=Math.round(T.i/T.queue.length*100);
   let q='';
   if(it.type==='en2ko') q=`<div class="muted">알맞은 뜻을 고르세요</div><div class="prompt">${esc(e.head)}</div><button class="spk" data-say="${esc(e.head.split(' / ')[0])}">🔊</button>`;
   if(it.type==='ko2en') q=`<div class="muted">알맞은 영어 표현을 고르세요</div><div class="prompt kr">${esc(e.mean)}</div><div class="muted small">${esc(e.pos)}</div>`;
   if(it.type==='blank'){ const i=findWord(e.sent,e.hit); q=`<div class="muted">본문 빈칸에 알맞은 말을 고르세요 <span class="chip">${esc(e.examShort||'')} ${esc(e.qlabel||e.q)}번</span></div><div class="sentq" style="margin-top:10px">${esc(e.sent.slice(0,i))}<span class="blank"></span>${esc(e.sent.slice(i+e.hit.length))}</div><div class="muted small" style="margin-top:6px;text-align:left">${esc(e.sentko)}</div>`; }
-  if(it.type==='spell') q=`<div class="muted">뜻을 보고 영어 단어를 쓰세요</div><div class="prompt kr">${esc(e.mean)}</div><div class="muted">${esc(e.pos)} · ${e.head.length}글자 · 첫 글자 <b>${esc(e.head[0])}</b></div>
-    <div class="row" style="max-width:420px;margin:14px auto 0"><input class="txt grow" id="spin" autocomplete="off" autocapitalize="off" spellcheck="false" ${it.done?'disabled':''} value="${esc(it.given||'')}"><button class="btn pri" data-spell ${it.done?'disabled':''}>확인</button></div>`;
+  if(it.type==='sent'){ const i=findWord(e.sent,e.hit); const hs=i>=0?esc(e.sent.slice(0,i))+'<b style="color:var(--b600)">'+esc(e.sent.slice(i,i+e.hit.length))+'</b>'+esc(e.sent.slice(i+e.hit.length)):esc(e.sent);
+    q=`<div class="muted">이 문장의 알맞은 해석을 고르세요 <span class="chip">${esc(e.examShort||'')} ${esc(e.qlabel||e.q)}번</span></div><div class="sentq" style="margin-top:10px">${hs}</div><div class="muted small" style="margin-top:6px">파란 말: ${esc(e.head)} = ${esc(e.mean)}</div>`; }
+  if(it.type==='idiom'){ const {ws,k}=idiomParts(e); q=`<div class="muted">빈칸에 들어갈 말을 골라 숙어를 완성하세요</div><div class="prompt">${ws.map((w,i)=>i===k?'<span class="blank"></span>':esc(w)).join(' ')}</div><div class="prompt kr" style="font-size:1.05em">${esc(e.mean)}</div>`; }
   let opts='';
-  if(it.opts) opts=`<div class="topts">`+it.opts.map((o,k)=>{ let c=''; if(it.done){ if(o===it.ans) c='right'; else if(o===it.given) c='wrong'; } return `<button class="topt ${c}" data-o="${k}" ${it.done?'disabled':''}><b style="color:var(--b600)">${k+1}</b>&nbsp; ${esc(o)}</button>`; }).join('')+`</div>`;
+  if(it.opts) opts=`<div class="topts${it.type==='sent'?' one':''}">`+it.opts.map((o,k)=>{ let c=''; if(it.done){ if(o===it.ans) c='right'; else if(o===it.given) c='wrong'; } return `<button class="topt ${c}" data-o="${k}" ${it.done?'disabled':''}><b style="color:var(--b600)">${k+1}</b>&nbsp; ${esc(o)}</button>`; }).join('')+`</div>`;
   let fb='';
   if(it.done){ fb=`<div class="fb ${it.ok?'ok':'no'}">${it.ok?'⭕ 정답!':'❌ 정답: '+esc(it.ans)}</div>
     <div class="card" style="text-align:left">${vocabCard(e)}</div>
     <button class="btn pri big" data-next style="margin-top:6px">다음 (Enter)</button>`; }
   a.innerHTML=`<h2>${esc(T.title)}</h2><div class="row"><div class="progress grow"><i style="width:${pct}%"></i></div><span class="small muted">${T.i+1}/${T.queue.length}</span><button class="btn sm ghost" data-quit>그만하기</button></div>
    <div class="card tq">${q}${opts}${fb}</div>`;
-  const sp=document.getElementById('spin'); if(sp&&!it.done){ sp.focus(); sp.onkeydown=ev=>{ if(ev.key==='Enter') checkSpell(); }; }
   a.onclick=ev=>{
     const s=ev.target.closest('[data-say]'); if(s) return speak(s.dataset.say);
     if(ev.target.closest('[data-quit]')){ if(T.total) return vTestDone(a, true); T=null; return go('test'); }
     const o=ev.target.closest('[data-o]'); if(o&&!it.done){ answer(it, it.opts[+o.dataset.o]); return; }
-    if(ev.target.closest('[data-spell]')) return checkSpell();
     if(ev.target.closest('[data-next]')){ T.i++; render(); }
   };
 }
 function norm(s){ return s.toLowerCase().replace(/[’']/g,"'").replace(/\s+/g,' ').trim(); }
-function checkSpell(){ const it=T.queue[T.i]; const v=document.getElementById('spin').value; if(!v.trim()) return; answer(it, v.trim(), norm(v)===norm(it.ans)); }
 function answer(it, given, okOverride){
   const ok = okOverride!==undefined ? okOverride : given===it.ans;
   it.done=true; it.given=given; it.ok=ok;
@@ -873,7 +900,7 @@ function answer(it, given, okOverride){
 }
 function speakIf(){ }
 document.addEventListener('keydown',e=>{ if(VIEW.name==='testrun' && T && e.key==='Enter'){ const it=T.queue[T.i]; if(it&&it.done){ e.preventDefault(); T.i++; render(); } }
-  if(VIEW.name==='testrun' && T && /^[1-4]$/.test(e.key)){ const it=T.queue[T.i]; if(it&&!it.done&&it.opts&&document.activeElement.id!=='spin'){ answer(it,it.opts[+e.key-1]); } } });
+  if(VIEW.name==='testrun' && T && /^[1-4]$/.test(e.key)){ const it=T.queue[T.i]; if(it&&!it.done&&it.opts){ answer(it,it.opts[+e.key-1]); } } });
 function vTestDone(a, quit){
   const lg=logDay(); lg.tests++; save();
   const pct=T.total?Math.round(T.right/T.total*100):0;
