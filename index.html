@@ -834,7 +834,6 @@ function pickType(id){
   pool.push('en2ko');
   if(lv>=1) pool.push('ko2en');
   if(hasSent && lv>=1) pool.push('blank');
-  if(e.sent && e.sentko && lv>=1) pool.push('sent');
   if(idiomParts(e) && lv>=1) pool.push('idiom','idiom');
   if(e.pos==='직접') return 'en2ko';
   return pool[Math.floor(Math.random()*pool.length)];
