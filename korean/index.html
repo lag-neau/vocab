@@ -256,15 +256,15 @@ function review(c,n,demo){const {s,q}=QI[c][n];const E=EX[c];
  const mine=demo?null:(S.ans[c]||{})[n];title((demo?'연습: ':'')+E.title+' '+n+'번');
  const passBox=el('div',{cls:'pane pass'});const stemBox=el('div',{cls:'stem'});
  function drawPass(){passBox.textContent='';passBox.appendChild(el('div',{cls:'head'},`[${s.r}] ${s.t}`));passBox.appendChild(el('div',{cls:'muted small'},s.head));passBox.appendChild(el('div',{cls:'row',style:'margin:.2rem 0 .5rem'},el('button',{cls:'btn '+(ORIG?'gray':''),on:{click:()=>{ORIG=false;drawPass()}}},'글자로 보기 (근거 표시)'),el('button',{cls:'btn '+(ORIG?'':'gray'),on:{click:()=>{ORIG=true;drawPass()}}},'원본 시험지 (그림·표 포함)')));
-  if(MAP&&!ORIG){const lg=el('div',{cls:'legend'},q.ch.map((ch,i)=>el('button',{cls:'bd c'+(i+1),on:{click:()=>{MAPSEL=MAPSEL===i+1?0:i+1;drawPass()}}},CM[i]+' '+(ch.ok?'O':'X')+(ch.ev.some(e=>e.h.length)?'':' · 근거 없음'))));
-   passBox.appendChild(el('div',{cls:'mapbox'},el('b',null,`${n}번 근거 지도`),el('div',{cls:'small muted'},'색깔 번호표가 각 선지의 근거 자리예요. 번호를 누르면 그 선지 설명이 나와요.'),lg,
-    MAPSEL?(()=>{const ch=q.ch[MAPSEL-1];return el('div',null,el('div',null,el('span',{cls:'no'},CM[MAPSEL-1]),el('span',{cls:'ox '+(ch.ok?'o':'x')},ch.ok?'O':'X'),ch.ty?el('span',{cls:'tag'},ch.ty):null),el('div',null,chText(ch,true)),richCm(ch.m),ch.ty==='없는 말'&&ch.ev.some(e=>e.h.length)?el('p',{cls:'note'},'없는 말 선지는 칠한 곳이 "비슷하지만 다른 말"이에요. 지문에는 선지 내용이 없어요.'):null)})():null))}
+  if(MAP&&!ORIG){const lg=el('div',{cls:'legend'},q.ch.map((ch,i)=>el('button',{cls:'bd c'+(i+1),on:{click:()=>{MAPSEL=MAPSEL===i+1?0:i+1;drawPass()}}},CM[i]+(MAPHIDE?'':' '+(ch.ok?'O':'X'))+(ch.ev.some(e=>e.h.length)?'':' · 근거 없음'))));
+   passBox.appendChild(el('div',{cls:'mapbox'},el('b',null,`${n}번 근거 지도`),el('div',{cls:'small muted'},MAPHIDE?'색깔 번호표가 각 선지를 판단할 자리예요. 다시 고르기 전이라 O/X와 설명은 숨겨 두었어요.':'색깔 번호표가 각 선지의 근거 자리예요. 번호를 누르면 그 선지 설명이 나와요.'),lg,
+    MAPSEL?(()=>{const ch=q.ch[MAPSEL-1];if(MAPHIDE)return el('div',null,el('div',null,el('span',{cls:'no'},CM[MAPSEL-1])),el('div',null,chText(ch)));return el('div',null,el('div',null,el('span',{cls:'no'},CM[MAPSEL-1]),el('span',{cls:'ox '+(ch.ok?'o':'x')},ch.ok?'O':'X'),ch.ty?el('span',{cls:'tag'},ch.ty):null),el('div',null,chText(ch,true)),richCm(ch.m),ch.ty==='없는 말'&&ch.ev.some(e=>e.h.length)?el('p',{cls:'note'},'없는 말 선지는 칠한 곳이 "비슷하지만 다른 말"이에요. 지문에는 선지 내용이 없어요.'):null)})():null))}
   if(ORIG)passBox.appendChild(paper(s.img));else passBox.appendChild(lines(s.p,'p'));
   stemBox.textContent='';stemBox.appendChild(lines(s.st[String(n)]||[],'q'+n))}
  function showEv(ch,scroll){ORIG=false;MAP=false;MAPSEL=0;HL=[];ch.ev.forEach(e=>e.h.forEach(h=>{if(h[0]==='p'||h[0]==='q'+n)HL.push([...h,0,false])}));drawPass();
   if(scroll){const f=passBox.querySelector('.hl')||stemBox.querySelector('.hl');if(f){if(passBox.contains(f)&&passBox.scrollHeight>passBox.clientHeight)passBox.scrollTop=Math.max(0,f.offsetTop-passBox.offsetTop-90);f.scrollIntoView({block:'center',behavior:'smooth'})}}}
- let MAP=false;
- function showMap(){ORIG=false;MAP=true;MAPSEL=0;HL=[];q.ch.forEach((ch,i)=>ch.ev.forEach(e=>e.h.forEach((h,k)=>{if(h[0]==='p'||h[0]==='q'+n)HL.push([...h,i+1,k===0])})));MAPDRAW=()=>{drawPass();};drawPass();passBox.scrollTop=0;passBox.scrollIntoView({block:'start',behavior:'smooth'})}
+ let MAP=false,MAPHIDE=false;
+ function showMap(){ORIG=false;MAP=true;MAPHIDE=R.re===undefined;MAPSEL=0;HL=[];q.ch.forEach((ch,i)=>ch.ev.forEach(e=>e.h.forEach((h,k)=>{if(h[0]==='p'||h[0]==='q'+n)HL.push([...h,i+1,k===0])})));MAPDRAW=()=>{drawPass();};drawPass();passBox.scrollTop=0;passBox.scrollIntoView({block:'start',behavior:'smooth'})}
  function evBtn(ch){if(!ch.ev.some(e=>e.h.length))return el('p',{cls:'note'},'이 선지는 따로 짚을 지문 문장 없이 위의 해설로 판정해요.');return el('button',{cls:'btn ghost',style:'margin:.3rem 0',on:{click:()=>showEv(ch,true)}},'지문에서 근거 보기')}
  const side=el('div',{cls:'pane'});
  function draw(){side.textContent='';
@@ -273,14 +273,15 @@ function review(c,n,demo){const {s,q}=QI[c][n];const E=EX[c];
    demo?null:el('span',{cls:'tag '+(mine===q.ans?'g':'r')},'처음 고른 답 '+(mine?CM[mine-1]:'없음')+(mine===q.ans?' (맞음)':' (틀림)')),
    !demo&&(S.star[c]||{})[n]?el('span',{cls:'tag'},'★'):null));
   side.appendChild(stemBox);
+  side.appendChild(el('button',{cls:'btn ghost',style:'margin:.2rem 0 .4rem',on:{click:()=>showMap()}},R.re===undefined?'근거 지도: 다섯 선지를 판단할 자리를 지문에서 보기':'근거 지도: 다섯 선지의 근거를 지문에 한 번에 보기'));
   if(R.re===undefined){
    side.appendChild(el('div',{cls:'step'},'1단계. 다시 골라 보기'));
    side.appendChild(el('p',null,'발문이 ○(맞는 것)인지 ✕(틀린 것)인지 먼저 확인하세요. 선지를 / 에서 끊어 읽고, 덩어리마다 지문과 맞춰 본 뒤 다시 고르세요.'));
-   q.ch.forEach((ch,i)=>side.appendChild(el('button',{cls:'ch',on:{click:()=>{R.re=i+1;save();draw()}}},el('span',{cls:'no'},CM[i]),chText(ch))));return}
+   q.ch.forEach((ch,i)=>side.appendChild(el('button',{cls:'ch',on:{click:()=>{const m=MAP;R.re=i+1;save();draw();if(m)showMap()}}},el('span',{cls:'no'},CM[i]),chText(ch))));
+   side.appendChild(el('button',{cls:'btn gray',style:'margin-top:.4rem',on:{click:()=>{const m=MAP;R.re=0;save();draw();if(m)showMap()}}},'다시 고르지 않고 바로 정답과 근거 보기'));return}
   const reok=R.re===q.ans;
-  side.appendChild(el('div',{cls:'fb '+(reok?'ok':'no')},reok?`다시 고른 답 ${CM[R.re-1]}이 정답이에요.`:`다시 고른 답은 ${CM[R.re-1]}, 정답은 ${CM[q.ans-1]}이에요.`));
-  side.appendChild(el('button',{cls:'btn ghost',style:'margin:.2rem 0 .4rem',on:{click:()=>showMap()}},'근거 지도: 다섯 선지의 근거를 지문에 한 번에 보기'));
-  const keys=[q.ans];if(mine&&mine!==q.ans)keys.push(mine);if(R.re!==q.ans&&!keys.includes(R.re))keys.push(R.re);
+  side.appendChild(R.re===0?el('div',{cls:'fb ok'},`정답은 ${CM[q.ans-1]}이에요.`):el('div',{cls:'fb '+(reok?'ok':'no')},reok?`다시 고른 답 ${CM[R.re-1]}이 정답이에요.`:`다시 고른 답은 ${CM[R.re-1]}, 정답은 ${CM[q.ans-1]}이에요.`));
+  const keys=[q.ans];if(mine&&mine!==q.ans)keys.push(mine);if(R.re&&R.re!==q.ans&&!keys.includes(R.re))keys.push(R.re);
   let allDone=true,lit=false;
   for(const no of keys){const ch=q.ch[no-1];const role=no===q.ans?'정답 선지':no===mine?'처음 고른 선지':'다시 고른 선지';
    const card=el('div',{cls:'kc'});side.appendChild(card);
@@ -290,16 +291,16 @@ function review(c,n,demo){const {s,q}=QI[c][n];const E=EX[c];
     card.appendChild(richCm(ch.m));card.appendChild(evBtn(ch));continue}
    const hasKey=ch.c.some(k=>k.k);
    if(hasKey&&R.taps[no]===undefined){allDone=false;card.appendChild(el('div',{cls:'step'},'2단계. 걸리는 곳 찾기'));card.appendChild(el('p',null,'이 선지에서 지문과 어긋나는 덩어리를 눌러 보세요.'));
-    const w=el('div');ch.c.forEach((k,i)=>{if(i)w.appendChild(k.j?document.createTextNode(' '):el('span',{cls:'cut'},'/'));w.appendChild(el('button',{cls:'chunk',on:{click:()=>{R.taps[no]=k.k;save();draw()}}},k.t))});card.appendChild(w);lit=true;break}
+    const w=el('div');ch.c.forEach((k,i)=>{if(i)w.appendChild(k.j?document.createTextNode(' '):el('span',{cls:'cut'},'/'));w.appendChild(el('button',{cls:'chunk',on:{click:()=>{R.taps[no]=k.k;save();draw()}}},k.t))});card.appendChild(w);card.appendChild(el('button',{cls:'btn gray',style:'margin-top:.4rem',on:{click:()=>{R.taps[no]='skip';save();draw()}}},'건너뛰고 걸리는 곳 보기'));lit=true;break}
    card.appendChild(el('div',{cls:'ch'},chText(ch,true)));
-   if(hasKey)card.appendChild(el('div',{cls:'fb '+(R.taps[no]?'ok':'no')},R.taps[no]?'맞아요. 노란 덩어리가 걸리는 곳이에요.':'아쉬워요. 걸리는 곳은 노란 덩어리예요.'));
+   if(hasKey)card.appendChild(R.taps[no]==='skip'?el('div',{cls:'fb ok'},'노란 덩어리가 걸리는 곳이에요.'):el('div',{cls:'fb '+(R.taps[no]?'ok':'no')},R.taps[no]?'맞아요. 노란 덩어리가 걸리는 곳이에요.':'아쉬워요. 걸리는 곳은 노란 덩어리예요.'));
    card.appendChild(el('div',{cls:'step'},(hasKey?'3단계':'2단계')+'. 지문 근거 확인'));
    card.appendChild(el('p',{cls:'small muted'},ch.ty==='없는 말'?'없는 말 선지라 지문에 같은 내용이 없어요. 초록색은 헷갈리기 쉬운 비슷한 문장이에요.':'지문에 초록색으로 칠한 부분이 이 선지를 판정하는 근거예요.'));
    card.appendChild(evBtn(ch));
    if(!lit){lit=true;showEv(ch,false)}
    card.appendChild(el('div',{cls:'step'},(hasKey?'4단계':'3단계')+'. 어떤 방식으로 틀렸을까?'));
-   if(R.typ[no]===undefined){allDone=false;card.appendChild(el('div',null,TYPES.map(t=>el('span',{cls:'ty'},el('button',{on:{click:()=>{R.typ[no]=t===ch.ty;R.tp[no]=t;save();draw()}}},t)))));break}
-   card.appendChild(el('div',{cls:'fb '+(R.typ[no]?'ok':'no')},R.typ[no]?`맞아요. ${ch.ty}예요.`:`고른 것은 ${R.tp[no]}, 이 선지는 ${ch.ty}예요.`));
+   if(R.typ[no]===undefined){allDone=false;card.appendChild(el('div',null,TYPES.map(t=>el('span',{cls:'ty'},el('button',{on:{click:()=>{R.typ[no]=t===ch.ty;R.tp[no]=t;save();draw()}}},t))),el('span',{cls:'ty'},el('button',{style:'opacity:.7',on:{click:()=>{R.typ[no]='skip';save();draw()}}},'건너뛰기'))));break}
+   card.appendChild(R.typ[no]==='skip'?el('div',{cls:'fb ok'},`이 선지는 ${ch.ty}예요.`):el('div',{cls:'fb '+(R.typ[no]?'ok':'no')},R.typ[no]?`맞아요. ${ch.ty}예요.`:`고른 것은 ${R.tp[no]}, 이 선지는 ${ch.ty}예요.`));
    card.appendChild(el('p',{cls:'small'},TDESC[ch.ty]||''));card.appendChild(el('div',{cls:'step'},'해설'));card.appendChild(richCm(ch.m))}
   if(!lit){HL=[];drawPass()}
   if(!allDone)return;
@@ -319,7 +320,7 @@ function review(c,n,demo){const {s,q}=QI[c][n];const E=EX[c];
 function stats(){title('통계');
  const fell={},ty={t:0,k:0},tap={t:0,k:0},kind={};TYPES.forEach(t=>fell[t]=0);
  const rows=ORDER.filter(c=>anyG(c)).map(c=>{const a=S.ans[c]||{};for(let n=1;n<=45;n++){if(!gq(c,n))continue;const q=QI[c][n].q;if(a[n]===q.ans)continue;kind[q.kind]=(kind[q.kind]||0)+1;const f=fellType(q,a[n]);if(f)fell[f]++}
-  Object.values(S.rv[c]||{}).forEach(r=>{Object.values(r.taps||{}).forEach(v=>{tap.t++;if(v)tap.k++});Object.values(r.typ||{}).forEach(v=>{ty.t++;if(v)ty.k++})});
+  Object.values(S.rv[c]||{}).forEach(r=>{Object.values(r.taps||{}).forEach(v=>{if(v==='skip')return;tap.t++;if(v)tap.k++});Object.values(r.typ||{}).forEach(v=>{if(v==='skip')return;ty.t++;if(v)ty.k++})});
   const L=revList(c),d=L.filter(x=>done(c,x.n)).length;return el('tr',null,el('td',null,EX[c].title),el('td',null,(sc=>sc.k+'/'+sc.t)(score(c))),el('td',null,`${d}/${L.length}`))});
  const mx=Math.max(1,...Object.values(fell));
  show(el('h2',null,'통계'),
