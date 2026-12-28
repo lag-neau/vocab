@@ -473,16 +473,17 @@ function vOmr(a){
   const graded=items.filter(it=>S.solved[it.k]);
   const right=graded.filter(it=>S.solved[it.k].first===it.q.ans).length;
   let h=`<div class="pbar"><button class="btn sm ghost" data-back>← 목록</button><span class="grow"></span><span class="small muted">${esc(ex.title)}</span></div>
-  <h2>📝 답안 입력</h2><p class="muted">종이에 고른 번호를 누르고 <b>채점하기</b>를 누르세요. 이미 채점한 문제는 바꿀 수 없어요.</p>
+  <h2>📝 답안 입력</h2><p class="muted">종이에 고른 번호를 누르고 <b>채점하기</b>를 누르세요. 채점한 뒤에 잘못 누른 답이 있으면 그 줄의 <b>고치기</b>를 누르고 원래 고른 번호를 다시 누르세요.</p>
   <div class="card" style="padding:8px 14px">`;
   items.forEach(it=>{
-    const rec=S.solved[it.k];
+    const rec=S.solved[it.k]; const ed=rec&&VIEW.edit===it.q.num;
     h+=`<div class="row" style="border-bottom:1px solid var(--line);padding:7px 0"><b style="width:44px;color:var(--b800)">${it.q.num}번</b><div class="row" style="gap:6px">`+
       [1,2,3,4,5].map(c=>{ let st='';
-        if(rec){ if(c===it.q.ans) st='background:var(--b600);color:#fff;border-color:var(--b600)'; else if(c===rec.first) st='background:#fdf0f2;color:var(--bad);border-color:var(--bad)'; }
+        if(ed){ if(c===rec.first) st='background:var(--b800);color:#fff;border-color:var(--b800)'; }
+        else if(rec){ if(c===it.q.ans) st='background:var(--b600);color:#fff;border-color:var(--b600)'; else if(c===rec.first) st='background:#fdf0f2;color:var(--bad);border-color:var(--bad)'; }
         else if(draft[it.q.num]===c) st='background:var(--b800);color:#fff;border-color:var(--b800)';
-        return `<button class="btn sm" style="width:40px;${st}" ${rec?'disabled':''} data-n="${it.q.num}" data-c="${c}">${'①②③④⑤'[c-1]}</button>`; }).join('')+
-      `</div><span class="grow"></span>${rec?(rec.first===it.q.ans?'<span class="chip solid">⭕</span>':'<span class="chip bad">❌</span>'):''}<button class="btn sm ghost" data-go="${it.p.q}">지문</button></div>`;
+        return `<button class="btn sm" style="width:40px;${st}" ${rec&&!ed?'disabled':''} data-n="${it.q.num}" data-c="${c}">${'①②③④⑤'[c-1]}</button>`; }).join('')+
+      `</div><span class="grow"></span>${ed?'<span class="small muted">원래 고른 번호를 누르세요</span><button class="btn sm" data-edit="0">취소</button>':(rec?(rec.first===it.q.ans?'<span class="chip solid">⭕</span>':'<span class="chip bad">❌</span>')+(rec.fixed?'<span class="chip">고친 답</span>':'')+`<button class="btn sm ghost" data-edit="${it.q.num}">고치기</button>`:'')}<button class="btn sm ghost" data-go="${it.p.q}">지문</button></div>`;
   });
   h+=`</div>`;
   if(pending.length) h+=`<div class="row" style="position:sticky;bottom:10px;background:var(--bg);padding:8px 0"><button class="btn pri big grow" data-grade ${filled?'':'disabled'}>채점하기 (${filled}/${pending.length}개 입력)</button></div>`;
@@ -491,7 +492,11 @@ function vOmr(a){
   a.onclick=e=>{
     if(e.target.closest('[data-back]')) return go('exams');
     const g=e.target.closest('[data-go]'); if(g) return go('passage',{ex:ex.id,q:+g.dataset.go});
-    const b=e.target.closest('[data-n]'); if(b&&!b.disabled){ const n=+b.dataset.n, c=+b.dataset.c; draft[n]=draft[n]===c?undefined:c; return render(); }
+    const ed=e.target.closest('[data-edit]'); if(ed){ VIEW.edit=+ed.dataset.edit||null; return render(); }
+    const b=e.target.closest('[data-n]'); if(b&&!b.disabled){ const n=+b.dataset.n, c=+b.dataset.c;
+      const it=items.find(x=>x.q.num===n); const rec=it&&S.solved[it.k];
+      if(rec&&VIEW.edit===n){ if(c!==rec.first){ if(!('orig' in rec)) rec.orig=rec.first; rec.first=c; rec.fixed=true; if(rec.orig===c){ delete rec.orig; delete rec.fixed; } save(); toast(n+'번 답을 '+'①②③④⑤'[c-1]+'(으)로 고쳤어요'); } VIEW.edit=null; return render(); }
+      draft[n]=draft[n]===c?undefined:c; return render(); }
     if(e.target.closest('[data-grade]')){
       const lg=logDay(); let n=0;
       pending.forEach(it=>{ const c=draft[it.q.num]; if(!c) return; S.solved[it.k]={first:c,date:today(),paper:true}; if(!lg.solved.includes(it.k)) lg.solved.push(it.k); n++; delete draft[it.q.num]; });
@@ -945,6 +950,7 @@ function summaryText(d){
   const sp=Object.entries(solvedP);
   if(sp.length) sp.forEach(([ex,arr])=>{ arr.sort((a,b)=>a.num-b.num); const ok=arr.filter(x=>x.ok).length; lines.push(`📖 ${getExam(ex).short} 문제 ${arr.length}개 풂: ${ok}개 정답`); const bad=arr.filter(x=>!x.ok).map(x=>x.num+'번'); if(bad.length) lines.push(`   틀린 문제: ${bad.join(', ')}`); });
   else lines.push('📖 오늘 푼 지문: 없음');
+  { const fx=lg.solved.filter(k=>S.solved[k]&&S.solved[k].fixed); if(fx.length) lines.push(`✏️ 채점 후 고친 답: ${fx.map(k=>{ const [ex,rest]=k.split('#'); const num=rest.split('@')[1]; return getExam(ex).short+' '+num+'번'; }).join(', ')}`); }
   lines.push(`⭐ 새로 저장한 단어: ${lg.added}개`);
   lines.push(`📝 단어 테스트: ${lg.total}문제 중 ${lg.correct}개 정답${lg.total?' ('+Math.round(lg.correct/lg.total*100)+'%)':''}`);
   const wr=lg.wrong.map(id=>entry(id)).filter(Boolean).map(e=>e.head);
